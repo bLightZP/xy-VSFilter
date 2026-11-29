@@ -19,6 +19,7 @@ def main():
     result = {"exe": str(exe), "dll": str(dll),
               "dll_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(), "tests": []}
     for options in (["--queue-state-contract"], ["--alpha-wrap-contract"],
+                    ["--cache-budget-filter-contract", str(dll)],
                     ["--queue-filter-contract", "native", str(dll)],
                     ["--queue-filter-contract", "libass", str(dll)],
                     ["--mpc-timing-contract", "native", str(dll)],

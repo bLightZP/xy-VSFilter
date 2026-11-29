@@ -1,6 +1,7 @@
 // Offline validation for the shared RTS renderer used by both filter paths.
 #include "stdafx.h"
 #include "xy_bitmap.h"
+#include "../../src/filters/transform/vsfilter/NativeCacheLimit.h"
 #include "xy_overlay_paint_machine.h"
 #include "subpixel_position_controler.h"
 #include "draw_item.h"
@@ -804,8 +805,33 @@ static int KaraokeHashContract()
     return 0;
 }
 
+static void CheckNativeCacheLimit()
+{
+    const size_t mib = size_t(1) << 20;
+    const uint64_t gib = uint64_t(1) << 30;
+    const int automatic = NativeCacheLimit::AutomaticMiB(16 * gib, 4 * gib, 4 * gib);
+    Require(automatic == (sizeof(size_t) == 4 ? 511 : 1024), "Automatic cache size changed");
+    Require(NativeCacheLimit::AutomaticMiB(gib, 4 * gib, 4 * gib) == 256 &&
+        NativeCacheLimit::AutomaticMiB(4 * gib, gib, gib) == 256, "Ignored the smaller host memory limit");
+    const int busyHostMiB = NativeCacheLimit::AutomaticMiB(16 * gib, 4 * gib, gib / 2);
+    Require(busyHostMiB == (sizeof(size_t) == 4 ? 128 : 1024), "Wrong budget for a busy host");
+    Require(NativeCacheLimit::EffectiveBytes(8192, busyHostMiB) ==
+        uint64_t(sizeof(size_t) == 4 ? 128 : 8192) * mib, "Oversized request ignored remaining address space");
+    Require(NativeCacheLimit::AutomaticMiB(UINT64_MAX, UINT64_MAX, UINT64_MAX) ==
+        (sizeof(size_t) == 4 ? 511 : INT_MAX), "Automatic cache size overflowed");
+
+    for (int requested : {-2, -1, 0, 128, automatic - 1, automatic, automatic + 1,
+                          4094, 4095, 4096, 8192, INT_MAX}) {
+        const int expected = requested < 0 || (sizeof(size_t) == 4 && requested > automatic)
+            ? automatic : requested;
+        Require(NativeCacheLimit::EffectiveBytes(requested, automatic) == uint64_t(expected) * mib,
+            "Incorrect effective native cache budget");
+    }
+}
+
 static int CacheCapacityContract()
 {
+    CheckNativeCacheLimit();
     EnhancedXyMru<int,int> cache(0);
     bool added = false;
     Require(cache.UpdateCache(1,2) == NULL && cache.AddHeadIfNotExists(1,2,&added) == NULL && added,
@@ -2113,6 +2139,7 @@ static int FilterContract(const wchar_t* path, bool xy)
 struct BenchmarkSettings
 {
     bool active, hashes, libass, mpcBeAlpha;
+    int cacheMiB = -1;
     int first, last, mode; // 0 complete render, 1 parse/reconstruction, 2 composition replay
     BenchmarkSettings() : active(false), hashes(true), libass(false), mpcBeAlpha(true), first(32128), last(34555), mode(0) {}
 };
@@ -2145,6 +2172,12 @@ static void ConfigureBenchmark(int cpu)
 static int Render(const wchar_t* script, const wchar_t* fonts, const wchar_t* output, int bitmapItems = -1, bool diagnostics = false)
 {
     if (bitmapItems >= 0) CacheManager::SetBitmapCacheSize(bitmapItems);
+    if (benchmark.cacheMiB >= 0) {
+        const size_t budget = NativeCacheLimit::EffectiveBytes(benchmark.cacheMiB, NativeCacheLimit::AutomaticMiB());
+        CRenderedTextSubtitle::SetMaxCacheSize(budget);
+        printf("native_cache_requested_mib=%d effective_bytes=%llu\n", benchmark.cacheMiB,
+            static_cast<unsigned long long>(budget));
+    }
     LoadFonts(fonts);
     CCritSec lock;
     CRenderedTextSubtitle renderer(&lock);
@@ -2278,7 +2311,9 @@ int wmain(int argc, wchar_t** argv)
         if (argc==6 && !wcscmp(argv[1],L"--font-size-filter-contract")) return FontSizeFilterContract(argv[3],argv[4],argv[5],!wcscmp(argv[2],L"xy"));
         if (argc==5 && !wcscmp(argv[1],L"--outline-filter-contract")) return OutlineFilterContract(argv[3],argv[4],!wcscmp(argv[2],L"xy"));
         if (argc==2 && !wcscmp(argv[1],L"--alpha-wrap-contract")) return AlphaWrapContract();
-        if (argc==4 && !wcscmp(argv[1],L"--mpc-timing-contract")) return QueueFilterContract(argv[3],!wcscmp(argv[2],L"libass"),true);
+        if (argc==4 && !wcscmp(argv[1],L"--mpc-timing-contract")) return QueueFilterContract(argv[3],!wcscmp(argv[2],L"libass"),FilterContractMode::MpcTiming);
+        if (argc==3 && !wcscmp(argv[1],L"--cache-budget-filter-contract"))
+            return QueueFilterContract(argv[2],false,FilterContractMode::CacheBudget);
         if (argc==4 && !wcscmp(argv[1],L"--queue-filter-contract")) return QueueFilterContract(argv[3],!wcscmp(argv[2],L"libass"));
         if (argc==4 && !wcscmp(argv[1],L"--filter-contract")) return FilterContract(argv[3],!wcscmp(argv[2],L"xy"));
         if (argc == 2 && !wcscmp(argv[1], L"--libass-contract")) {
@@ -2308,6 +2343,7 @@ int wmain(int argc, wchar_t** argv)
                     Require(end != argv[i] && !*end && value >= 0 && value <= INT_MAX, "Invalid benchmark integer");
                     if (!wcscmp(argv[i-1], L"--cpu")) cpu = value;
                     else if (!wcscmp(argv[i-1], L"--bitmap-cache-items")) { Require(value <= 1024, "Cache capacity is too large"); items = value; }
+                    else if (!wcscmp(argv[i-1], L"--cache-size-mb")) benchmark.cacheMiB = value;
                     else if (!wcscmp(argv[i-1], L"--first-frame")) benchmark.first = value;
                     else if (!wcscmp(argv[i-1], L"--last-frame")) benchmark.last = value;
                     else throw std::runtime_error("Unknown benchmark option");

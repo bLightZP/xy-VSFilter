@@ -70,6 +70,9 @@
     <ClInclude Include="DirectVobSub.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="NativeCacheLimit.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="DirectVobSubPropPage.h">
       <Filter>Header Files</Filter>
     </ClInclude>

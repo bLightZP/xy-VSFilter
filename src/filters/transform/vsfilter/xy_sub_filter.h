@@ -90,6 +90,7 @@ private:
     void InvalidateSubtitle(REFERENCE_TIME rtInvalidate = -1, DWORD_PTR nSubtitleId = -1, bool clearConsumer = true);
     void NewSubtitleSegment(ISubStream* stream);
 
+    void ApplyCacheSize();
     HRESULT UpdateParamFromConsumer(bool getNameAndVersion=false);
 
     int FindPreferedLanguage(bool fHideToo = true);

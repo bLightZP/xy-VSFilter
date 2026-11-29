@@ -93,6 +93,7 @@
     <ClInclude Include="auto_load_helper.h" />
     <ClInclude Include="CAutoTiming.h" />
     <ClInclude Include="DirectVobSub.h" />
+    <ClInclude Include="NativeCacheLimit.h" />
     <ClInclude Include="DirectVobSubPropPage.h" />
     <ClInclude Include="IDirectVobSub.h" />
     <ClInclude Include="IDirectVobSubXy.h" />

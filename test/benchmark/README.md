@@ -116,7 +116,9 @@ CPU analysis also exports `cpu-stacks.csv`, with complete sampled call chains an
 
 `--cache-capacity-contract` checks zero-capacity bypass, enabling/shrinking and
 disabling caches, owned-key survival, fresh bypass identities and coupled bitmap
-capacities. `--karaoke-hash-contract` checks all six switch words and 1,000
+capacities. It also checks native byte budgets on both architectures, including
+limited remaining address space, explicit zero, automatic sizing and oversized
+32-bit requests through `INT_MAX`. `--karaoke-hash-contract` checks all six switch words and 1,000
 distinct progressing split positions. `--bitmap-cache-items 0` is an explicit
 cache bypass. Compare it against an enabled-cache pixel control, including
 retained frames across runtime changes. `fixtures/edge-blur-karaoke.ass` covers
@@ -204,6 +206,11 @@ CPU totals alongside wall-time distributions.
 are 32128..34555 (22:20Ã¢â‚¬â€œEOF). Every new process starts a fresh renderer and cache
 state; subsequent frames warm caches naturally. `--no-hash` and
 `--no-diagnostics` are optional timing-only controls, separate from correctness.
+
+Use `--benchmark --cache-size-mb 8192` to exercise XySubFilter's host-specific
+native raster budget with a large explicit preference. The runner prints the
+effective byte count. Omitting the option preserves the historical benchmark
+cache configuration for comparisons.
 
 `run_native_benchmark.py` runs control/candidate serially in alternating order,
 records executable/script/font hashes, checks all frame pixel hashes (except in
@@ -497,6 +504,12 @@ invalidation with delay/speed; global settings; seeks; failure propagation; and
 consumers without the optional Clear interface. The teardown test disconnects
 during an asynchronous refill, verifies that all 128 slots complete, and checks
 that the disconnected consumer rejects a late clear. No DLL registration is needed.
+
+`--cache-budget-filter-contract <dll>` starts XySubFilter with an isolated
+zero-cache profile and renders a moving ASS cue. It changes the budget to
+8192 MiB, zero, automatic and 128 MiB during playback, checking subtitle
+visibility, bitmap retention and the preference returned through the options
+interface. The queue regression runner includes this contract.
 
 `--mpc-timing-contract native|libass <dll>` exercises the same DLL with a
 consumer that implements MPC Subtitle Helper's presenter interface and timestamp

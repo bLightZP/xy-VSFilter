@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "xy_sub_filter.h"
+#include "NativeCacheLimit.h"
 #include "DirectVobSubFilter.h"
 #include "VSFilter.h"
 #include "DirectVobSubPropPage.h"
@@ -124,10 +125,7 @@ XySubFilter::XySubFilter( LPUNKNOWN punk,
     CacheManager::GetTextInfoCache()->SetMaxItemNum(m_xy_int_opt[INT_TEXT_INFO_CACHE_ITEM_NUM]);
     CacheManager::GetAssTagListMruCache()->SetMaxItemNum(m_xy_int_opt[INT_ASS_TAG_LIST_CACHE_ITEM_NUM]);
 
-    std::size_t max_size = m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] >= 0 ?
-        m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] : m_xy_int_opt[INT_AUTO_MAX_CACHE_SIZE_MB];
-    max_size = max_size < (SIZE_MAX>>20) ? (max_size<<20) : SIZE_MAX;
-    CRenderedTextSubtitle::SetMaxCacheSize(max_size);
+    ApplyCacheSize();
     SubpixelPositionControler::GetGlobalControler().SetSubpixelLevel( static_cast<SubpixelPositionControler::SUBPIXEL_LEVEL>(m_xy_int_opt[INT_SUBPIXEL_POS_LEVEL]) );
 
     m_frd.ThreadStartedEvent.Create(0, FALSE, FALSE, 0);
@@ -136,6 +134,12 @@ XySubFilter::XySubFilter( LPUNKNOWN punk,
     CAMThread::Create();
 
     WaitForSingleObject(m_frd.ThreadStartedEvent, INFINITE);
+}
+
+void XySubFilter::ApplyCacheSize()
+{
+    CRenderedTextSubtitle::SetMaxCacheSize(NativeCacheLimit::EffectiveBytes(
+        m_xy_int_opt[INT_MAX_CACHE_SIZE_MB], m_xy_int_opt[INT_AUTO_MAX_CACHE_SIZE_MB]));
 }
 
 XySubFilter::~XySubFilter()
@@ -438,12 +442,7 @@ HRESULT XySubFilter::OnOptionChanged( unsigned field )
         CacheManager::GetSubpixelVarianceCache()->SetMaxItemNum(m_xy_int_opt[field]);
         break;
     case INT_MAX_CACHE_SIZE_MB:
-        {
-            std::size_t max_size = m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] >= 0 ?
-                                   m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] : m_xy_int_opt[INT_AUTO_MAX_CACHE_SIZE_MB];
-            max_size = max_size < (SIZE_MAX>>20) ? (max_size<<20) : SIZE_MAX;
-            CRenderedTextSubtitle::SetMaxCacheSize(max_size);
-        }
+        ApplyCacheSize();
         break;
     case INT_SUBPIXEL_POS_LEVEL:
         SubpixelPositionControler::GetGlobalControler().SetSubpixelLevel( static_cast<SubpixelPositionControler::SUBPIXEL_LEVEL>(m_xy_int_opt[field]) );

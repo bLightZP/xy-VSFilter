@@ -371,10 +371,43 @@ static void CheckQueuedConsumer(IBaseFilter* filter, QueuePacketSource* source, 
     consumer->CheckRefillTeardown(options);
 }
 
-static int QueueFilterContract(const wchar_t* dll, bool libass, bool useMpcHelper = false)
+enum class FilterContractMode { Queue, MpcTiming, CacheBudget };
+
+static void CheckLiveCacheBudget(QueuePacketSource* source, QueueContractConsumer* consumer, IXyOptions* options)
+{
+    using namespace DirectVobSubXyOptions;
+    source->pin.Packet(0, 200000000, 0, "{\\move(200,300,800,300)}Cache");
+    Sleep(100);
+    const int settings[] = {0, 8192, 0, -1, 128};
+    for (int i = 0; i < _countof(settings); ++i) {
+        const int requested = settings[i];
+        // The first zero comes from the profile before the DLL creates the renderer.
+        if (i > 0)
+            Require(SUCCEEDED(options->XySetInt(INT_MAX_CACHE_SIZE_MB, requested)), "Cannot change cache budget");
+        int stored = 0;
+        Require(options->XyGetInt(INT_MAX_CACHE_SIZE_MB, &stored) == S_OK && stored == requested,
+            "Cache policy changed the stored preference");
+
+        consumer->Empty();
+        consumer->Fill(i * 10000000LL);
+        Require(consumer->visible > 0, "Changing the cache budget lost the subtitle");
+        CachesInfo info = {};
+        Require(options->XyGetBin2(BIN2_CACHES_INFO, &info, sizeof(info)) == S_OK, "Cannot read native cache usage");
+        Require((info.bitmap_cache_cur_item_num != 0) == (requested != 0),
+            "Native bitmap retention did not follow the startup or live cache limit");
+    }
+}
+
+static int QueueFilterContract(const wchar_t* dll, bool libass, FilterContractMode mode = FilterContractMode::Queue)
 {
     using namespace DirectVobSubXyOptions;
     IsolatedLayoutRegistry settings;
+    if (mode == FilterContractMode::CacheBudget) {
+        const DWORD disabled = 0;
+        Require(RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\Gabest\\XySubFilter\\Performance",
+            L"max_cache_size_mb", REG_DWORD, &disabled, sizeof(disabled)) == ERROR_SUCCESS,
+            "Cannot seed isolated cache budget");
+    }
     Require(SUCCEEDED(CoInitializeEx(NULL,COINIT_MULTITHREADED)),"COM initialization failed");
     HMODULE module=LoadLibraryW(dll);Require(module!=NULL,"DLL load failed");
     typedef HRESULT(STDAPICALLTYPE* GetClass)(REFCLSID,REFIID,void**);
@@ -391,7 +424,7 @@ static int QueueFilterContract(const wchar_t* dll, bool libass, bool useMpcHelpe
         options->XySetBool(BOOL_PREFER_LIBASS,libass);
         CComPtr<IFilterGraph2> graph;
         Require(SUCCEEDED(graph.CoCreateInstance(CLSID_FilterGraph)),"Graph creation failed");
-        auto helper = useMpcHelper ? new MpcTimingConsumer() : nullptr;
+        auto helper = mode == FilterContractMode::MpcTiming ? new MpcTimingConsumer() : nullptr;
         QueueContractConsumer* consumer = helper ? helper : new QueueContractConsumer();
         CComPtr<IBaseFilter> owner = consumer;
         Require(SUCCEEDED(graph->AddFilter(owner,L"Queue consumer")),"Add consumer failed");
@@ -420,12 +453,16 @@ static int QueueFilterContract(const wchar_t* dll, bool libass, bool useMpcHelpe
         Require(SUCCEEDED(filter->Pause()) && consumer->provider,"Provider did not connect");
         Require(SUCCEEDED(source->Pause()),"Packet allocator failed");
         input->NewSegment(0,1000000000,1);Sleep(100);
-        if (helper)
+        if (mode == FilterContractMode::CacheBudget)
+            CheckLiveCacheBudget(source, consumer, options);
+        else if (helper)
             CheckMpcSubtitleTiming(filter, source, helper);
         else
             CheckQueuedConsumer(filter, source, consumer, input, options);
     }
     FreeLibrary(module);CoUninitialize();
-    printf("%s=passed backend=%s\n", useMpcHelper ? "mpc_timing_contract" : "queue_filter_contract", libass ? "libass" : "native");
+    const char* name = mode == FilterContractMode::MpcTiming ? "mpc_timing_contract" :
+        mode == FilterContractMode::CacheBudget ? "cache_budget_filter_contract" : "queue_filter_contract";
+    printf("%s=passed backend=%s\n", name, libass ? "libass" : "native");
     return 0;
 }

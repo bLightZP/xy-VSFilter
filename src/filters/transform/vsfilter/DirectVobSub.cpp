@@ -22,6 +22,7 @@
 #include "stdafx.h"
 #include "../../../subtitles/RenderLimits.h"
 #include "DirectVobSub.h"
+#include "NativeCacheLimit.h"
 #include "VSFilter.h"
 #include <numeric>
 
@@ -1592,13 +1593,7 @@ CDVS4XySubFilter::CDVS4XySubFilter( const Option *options, CCritSec * pLock )
 
     m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] = theApp.GetProfileInt(ResStr(IDS_R_PERFORMANCE), ResStr(IDS_RP_MAX_CACHE_SIZE_MB), -1);
 
-    MEMORYSTATUSEX statex;
-    statex.dwLength = sizeof (statex);
-    GlobalMemoryStatusEx (&statex);
-    m_xy_int_opt[INT_AUTO_MAX_CACHE_SIZE_MB] = (statex.ullTotalPhys < statex.ullTotalVirtual ?
-                                                statex.ullTotalPhys : statex.ullTotalVirtual)>>22;
-    m_xy_int_opt[INT_AUTO_MAX_CACHE_SIZE_MB] = m_xy_int_opt[INT_AUTO_MAX_CACHE_SIZE_MB] < (SIZE_MAX>>23) ? 
-                                               m_xy_int_opt[INT_AUTO_MAX_CACHE_SIZE_MB] : (SIZE_MAX>>23);
+    m_xy_int_opt[INT_AUTO_MAX_CACHE_SIZE_MB] = NativeCacheLimit::AutomaticMiB();
 
     m_xy_int_opt[INT_SUBPIXEL_POS_LEVEL] = theApp.GetProfileInt(ResStr(IDS_R_PERFORMANCE), ResStr(IDS_RP_SUBPIXEL_POS_LEVEL), SubpixelPositionControler::EIGHT_X_EIGHT);
     if(m_xy_int_opt[INT_SUBPIXEL_POS_LEVEL]<0) m_xy_int_opt[INT_SUBPIXEL_POS_LEVEL]=0;

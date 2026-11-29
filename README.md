@@ -1,8 +1,8 @@
-# xy-VSFilter v3.2.1.980 (2026-11-19)
+# xy-VSFilter v3.2.1.990 (2026-11-29)
 
 Optimized Windows subtitle rendering with **VSFilter**, **XySubFilter**, and an optional **libass backend for ASS/SSA**. Builds are available for **32-bit (Win32) and 64-bit (x64)**.
 
-[Download the latest release](https://github.com/bLightZP/xy-VSFilter/releases/latest) · [v3.2.1.980 release notes](docs/releases/v3.2.1.980.md) · [v3.2.1.970 release notes](docs/releases/v3.2.1.970.md) · [v3.2.1.960 release notes](docs/releases/v3.2.1.960.md) · [v3.2.1.950 release notes](docs/releases/v3.2.1.950.md) · [v3.2.1.940 release notes](docs/releases/v3.2.1.940.md) · [v3.2.1.930 release notes](docs/releases/v3.2.1.930.md) · [v3.2.1.920 release notes](docs/releases/v3.2.1.920.md) · [v3.2.1.910 release notes](docs/releases/v3.2.1.910.md)
+[Download the latest release](https://github.com/bLightZP/xy-VSFilter/releases/latest) · [v3.2.1.990 release notes](docs/releases/v3.2.1.990.md) · [v3.2.1.980 release notes](docs/releases/v3.2.1.980.md) · [v3.2.1.970 release notes](docs/releases/v3.2.1.970.md) · [v3.2.1.960 release notes](docs/releases/v3.2.1.960.md) · [v3.2.1.950 release notes](docs/releases/v3.2.1.950.md) · [v3.2.1.940 release notes](docs/releases/v3.2.1.940.md) · [v3.2.1.930 release notes](docs/releases/v3.2.1.930.md) · [v3.2.1.920 release notes](docs/releases/v3.2.1.920.md) · [v3.2.1.910 release notes](docs/releases/v3.2.1.910.md)
 
 Each architecture package includes the three filter DLLs and standalone rendering/streaming benchmark consoles. Matching PDB symbols, pinned dependency sources, build and validation records, and SHA256 checksums are separate release assets. Choose the architecture that matches your player/DirectShow graph.
 
@@ -39,6 +39,12 @@ For development, see the [architecture graph](docs/knowledge-graph.md), [benchma
       MaskSub "[file]s[width]i[height]i[fps]f[length]i[charset]i[vfr]s[pixel_type]s"
 
 # Change log:
+
+## v3.2.1.990 (2026-11-29)
+
+Fixed excessive memory use in 32-bit players when XySubFilter's native subtitle cache was set too large. The filter now limits the cache to 511 MiB or less, based on available address space.
+
+[Release downloads](https://github.com/bLightZP/xy-VSFilter/releases/tag/v3.2.1.990)
 
 ## v3.2.1.980 (2026-11-19)
 

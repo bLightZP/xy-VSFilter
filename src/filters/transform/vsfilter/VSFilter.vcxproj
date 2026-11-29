@@ -93,6 +93,7 @@
     <ClInclude Include="CAutoTiming.h" />
     <ClInclude Include="csri.h" />
     <ClInclude Include="DirectVobSub.h" />
+    <ClInclude Include="NativeCacheLimit.h" />
     <ClInclude Include="DirectVobSubFilter.h" />
     <ClInclude Include="DirectVobSubPropPage.h" />
     <ClInclude Include="IDirectVobSub.h" />
